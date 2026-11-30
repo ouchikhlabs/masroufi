@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مصروفي اليومي</title>
+<meta name="theme-color" content="#06222e">
+<meta name="description" content="تطبيق بسيط لتسجيل المصاريف اليومية وتحليلها أسبوعياً وشهرياً">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مصروفي">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical money notebook — clear numbers, no noise
+   IDEA: a pocket expense ledger that turns daily receipts into a weekly/monthly report
+   PICTURE: the entry form itself at the top, then live bars of days and categories
+   COLOUR and TYPE: ice ground, deep ink, one hot pink accent; IBM Plex Sans Arabic
+   LAYOUT: summary strip, three tabs (add / log / analysis), single calm column */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#ffffff,#0c3142);--soft:light-dark(#eef8fb,#0a2a39);--line:light-dark(#c3e0ea,#1c4a5c);--mut:light-dark(#4a6873,#9cc0cc);--acc:#ff2e7e;--ok:light-dark(#127a55,#5fd3a3);--warn:light-dark(#b4441c,#ff9a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(16px,4vw,36px) max(4vw,14px) 80px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:700}
+h2{font-size:20px;margin:0 0 12px;font-weight:600}
+.sub{color:var(--mut);margin:6px 0 0;font-size:15px}
+.m{white-space:nowrap;font-variant-numeric:tabular-nums}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 6px}
+.kp{background:var(--card);border-radius:14px;padding:12px 14px}
+.kp b{display:block;font-size:clamp(18px,4.6vw,24px);font-weight:700}
+.kp span{font-size:13px;color:var(--mut)}
+.bar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:9px}
+.bar i.over{background:var(--warn)}
+.status{font-size:13px;color:var(--mut);margin:4px 2px 14px}
+.tabs{display:flex;gap:6px;background:var(--card);padding:5px;border-radius:14px;position:sticky;top:8px;z-index:5;box-shadow:0 4px 14px rgba(6,34,46,.08)}
+.tabs button{flex:1;border:0;background:none;color:var(--ink);font:600 16px inherit;font-family:inherit;min-height:44px;border-radius:10px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+section{display:none;margin-top:16px}section.on{display:block}
+.card{background:var(--card);border-radius:18px;padding:clamp(16px,3.5vw,24px);margin-bottom:14px}
+label{display:block;font-size:14px;color:var(--mut);margin:14px 0 6px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px;width:100%}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.amt{display:flex;align-items:center;gap:10px}
+.amt input{font-size:34px;font-weight:700;text-align:center;padding:8px}
+.amt span{font-size:18px;color:var(--mut)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-size:15px;padding:7px 12px;border-radius:99px;min-height:42px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.chip .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.seg{display:flex;gap:6px}
+.seg .chip{flex:1;justify-content:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;min-height:50px;padding:0 20px;font:700 17px inherit;font-family:inherit;cursor:pointer;background:var(--acc);color:#fff;width:100%;margin-top:18px}
+.btn.ghost{background:var(--soft);color:var(--ink);border:1.5px solid var(--line);font-weight:600;font-size:15px;min-height:44px;width:auto;margin:0}
+.btn input{display:none}.btn.sm{min-height:44px;font-size:15px;width:auto;padding:0 14px;margin:0}
+.list{list-style:none;margin:0;padding:0}
+.it{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.it .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.it .tx{flex:1}
+.it .tx b{font-weight:600;display:block;font-size:15px}
+.it .tx small{color:var(--mut);font-size:13px}
+.it .am{font-weight:700}
+.ic{border:0;background:none;color:var(--mut);min-width:40px;min-height:40px;border-radius:10px;cursor:pointer;font:inherit;font-size:13px}
+.ic:hover{background:var(--soft);color:var(--ink)}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--mut);margin-inline-start:6px;white-space:nowrap}
+.tag.nx{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+.dayh{display:flex;justify-content:space-between;font-weight:600;margin:14px 0 2px;font-size:15px}
+.dayh:first-child{margin-top:0}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.nav strong{font-size:18px;text-align:center;flex:1}
+.empty{color:var(--mut);text-align:center;padding:26px 8px;font-size:15px}
+.big{font-size:clamp(34px,9vw,52px);font-weight:700;line-height:1.05}
+.kgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.kgrid div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.kgrid b{display:block;font-size:19px}
+.kgrid span{font-size:13px;color:var(--mut)}
+.up{color:var(--warn)}.down{color:var(--ok)}
+.cols{display:flex;align-items:flex-end;gap:3px;height:170px;padding-top:18px;direction:ltr}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.col i{display:block;width:100%;max-width:38px;background:var(--ink);border-radius:5px 5px 2px 2px;min-height:2px}
+.col.today i{background:var(--acc)}
+.col.fut i{background:var(--line)}
+.col small{font-size:11px;color:var(--mut);line-height:1}
+.crow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 0}
+.crow .lb{display:flex;align-items:center;gap:7px;font-size:15px}
+.crow .tr{height:12px;background:var(--soft);border-radius:9px;overflow:hidden}
+.crow .tr i{display:block;height:100%;border-radius:9px}
+.crow .vl{text-align:left;font-weight:600;font-size:15px}
+.crow .vl small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.split{display:flex;height:20px;border-radius:10px;overflow:hidden;margin:10px 0 8px;background:var(--soft)}
+.split i{display:block;height:100%}
+.tips{margin:0;padding:0 18px 0 0}
+.tips li{margin:8px 0}
+.toast{position:fixed;inset-inline:0;bottom:18px;margin:auto;width:fit-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;transform:translateY(120px);transition:transform .25s;z-index:20;font-size:15px}
+.toast.show{transform:none}
+.toast button{background:none;border:0;color:var(--acc);font:700 15px inherit;font-family:inherit;cursor:pointer;min-height:36px}
+textarea{width:100%;min-height:140px;font:13px/1.4 monospace;margin-top:10px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;direction:ltr}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+@media(max-width:600px){.strip{gap:6px}.kp{padding:10px}.crow{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto;gap:8px}.cols{height:140px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>مصروفي اليومي</h1>
+  <p class="sub">سجّل كل درهم تنفقه، صغيراً كان أو كبيراً، واحصل على تحليل أسبوعي وشهري يساعدك على الترشيد.</p>
+
+  <div class="strip">
+    <div class="kp"><span>اليوم</span><b class="m" id="sToday">0</b></div>
+    <div class="kp"><span>هذا الأسبوع</span><b class="m" id="sWeek">0</b></div>
+    <div class="kp"><span>هذا الشهر</span><b class="m" id="sMonth">0</b><div class="bar" id="sBar" hidden><i></i></div></div>
+  </div>
+  <p class="status" id="status">البيانات محفوظة على هذا الهاتف فقط</p>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-t="add" aria-selected="true">إضافة</button>
+    <button role="tab" data-t="log" aria-selected="false">السجل</button>
+    <button role="tab" data-t="stats" aria-selected="false">التحليل</button>
+  </nav>
+
+  <section id="add" class="on">
+    <form class="card" id="form" autocomplete="off">
+      <h2 id="fTitle">مصروف جديد</h2>
+      <div class="amt"><input id="fAmt" inputmode="decimal" placeholder="0" aria-label="المبلغ" required><span>درهم</span></div>
+      <label>الصنف</label>
+      <div class="chips" id="fCats"></div>
+      <label>نوع المصروف</label>
+      <div class="seg" id="fEss">
+        <button type="button" class="chip" data-e="1" aria-pressed="true">ضروري</button>
+        <button type="button" class="chip" data-e="0" aria-pressed="false">غير ضروري (كمالي)</button>
+      </div>
+      <div class="row2">
+        <div><label for="fDate">التاريخ</label><input type="date" id="fDate"></div>
+        <div><label for="fNote">ملاحظة (اختياري)</label><input id="fNote" maxlength="80" placeholder="مثلاً: خبز وحليب"></div>
+      </div>
+      <button class="btn" id="fSubmit">أضف المصروف</button>
+      <button type="button" class="btn ghost" id="fCancel" hidden style="width:100%;margin-top:8px">إلغاء التعديل</button>
+    </form>
+    <div class="card">
+      <div class="dayh"><span>مصاريف اليوم</span><span class="m" id="tTotal"></span></div>
+      <ul class="list" id="tList"></ul>
+    </div>
+  </section>
+
+  <section id="log">
+    <div class="card">
+      <div class="nav"><button class="btn ghost" id="lPrev" aria-label="الشهر السابق">→</button><strong id="lTitle"></strong><button class="btn ghost" id="lNext" aria-label="الشهر التالي">←</button></div>
+      <input id="lSearch" placeholder="ابحث في الملاحظات أو الأصناف" aria-label="بحث">
+      <div id="lBody" style="margin-top:14px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn ghost" id="lCsv">نسخ بيانات الشهر (CSV)</button></div>
+      <div id="csvBox"></div>
+    </div>
+  </section>
+
+  <section id="stats">
+    <div class="card">
+      <div class="seg" id="pType" style="margin-bottom:12px">
+        <button type="button" class="chip" data-p="week" aria-pressed="true">أسبوعي</button>
+        <button type="button" class="chip" data-p="month" aria-pressed="false">شهري</button>
+      </div>
+      <div class="nav"><button class="btn ghost" id="pPrev" aria-label="الفترة السابقة">→</button><strong id="pTitle"></strong><button class="btn ghost" id="pNext" aria-label="الفترة التالية">←</button></div>
+      <div id="pBody"></div>
+    </div>
+    <details class="card">
+      <summary style="cursor:pointer;font-weight:600">الميزانية الشهرية</summary>
+      <label for="bIn">حدد سقفاً لمصاريفك الشهرية (درهم)</label>
+      <div style="display:flex;gap:8px"><input id="bIn" inputmode="decimal" placeholder="مثلاً 4000"><button class="btn sm" id="bSave">حفظ</button></div>
+      <p class="hint">تُستعمل لحساب ما تبقى لك، والمبلغ المسموح يومياً، وحصة كل أسبوع.</p>
+    </details>
+    <div class="card">
+      <h2>النسخة الاحتياطية</h2>
+      <p class="hint" style="margin-top:0">بياناتك محفوظة على هذا الهاتف فقط. احفظ نسخة احتياطية مرة في الأسبوع، وأرسلها لنفسك عبر واتساب أو البريد حتى لا تضيع إذا غيّرت الهاتف.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button class="btn sm" id="bkOut">حفظ نسخة احتياطية</button>
+        <label class="btn ghost" style="margin:0;color:var(--ink)">استرجاع من ملف<input type="file" id="bkIn" accept=".json,.csv,application/json,text/csv" hidden></label>
+      </div>
+      <p class="hint">الاسترجاع يقبل ملف النسخة الاحتياطية (.json) أو ملف CSV. لا يحذف ما هو موجود، بل يضيف ما ينقص فقط.</p>
+      <p class="hint" id="bkLast"></p>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status"><span id="toastTx"></span><button id="toastBtn" hidden>تراجع</button></div>
+
+<script>
+{
+const CATS=[['food','الطعام','#e4572e'],['trans','النقل والوقود','#2e86ab'],['bills','الفواتير','#e0a030'],['phone','الهاتف والأنترنت','#7b5ea7'],['home','المنزل','#3d9970'],['health','الصحة','#d7263d'],['edu','التعليم والأطفال','#1b998b'],['clothes','الملابس','#c06c84'],['fun','الترفيه والمقاهي','#ff2e7e'],['work','العمل','#0b6e99'],['gifts','المناسبات والهدايا','#a0522d'],['other','أخرى','#7a8a90']];
+const CM=Object.fromEntries(CATS.map(c=>[c[0],c]));
+const MONTHS=['يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت','شتنبر','أكتوبر','نونبر','دجنبر'];
+const DAYS=['الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
+const money=n=>'<span class="m">'+fmt(n)+' د.ه</span>';
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const wStart=d=>addD(d,-((d.getDay()+6)%7));
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const ymOf=s=>s.slice(0,7);
+const sum=a=>a.reduce((t,x)=>t+x.a,0);
+const LS='masroufi.v1';
+
+let months={},budget=0;
+let cat='food',ess=true,editing=null,logMonth=today(),per={t:'week',a:today()};
+
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'{}');months=j.months&&typeof j.months==='object'?j.months:{};budget=+j.budget||0}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({months,budget}))}catch(e){}}
+function persist(ym){saveLocal()}
+function clean(arr){return(Array.isArray(arr)?arr:[]).filter(x=>x&&typeof x.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&isFinite(+x.a)).map(x=>({id:String(x.id||Math.random().toString(36).slice(2)),d:x.d,a:+x.a,c:CM[x.c]?x.c:'other',n:String(x.n||'').slice(0,80),e:x.e!==false}))}
+
+function all(){return Object.values(months).flat()}
+function range(s,e){const a=key(s),b=key(e);return all().filter(x=>x.d>=a&&x.d<=b)}
+
+/* ---------- summary ---------- */
+function renderStrip(){
+  const t=today(),ms=new Date(t.getFullYear(),t.getMonth(),1),me=new Date(t.getFullYear(),t.getMonth()+1,0);
+  $('sToday').textContent=fmt(sum(range(t,t)))+' د.ه';
+  $('sWeek').textContent=fmt(sum(range(wStart(t),addD(wStart(t),6))))+' د.ه';
+  const m=sum(range(ms,me));$('sMonth').textContent=fmt(m)+' د.ه';
+  const b=$('sBar');b.hidden=!budget;if(budget){const p=m/budget*100;b.firstChild.style.width=Math.min(100,p)+'%';b.firstChild.className=p>100?'over':''}
+}
+
+/* ---------- add ---------- */
+$('fCats').innerHTML=CATS.map(c=>'<button type="button" class="chip" data-c="'+c[0]+'" aria-pressed="false"><span class="dot" style="background:'+c[2]+'"></span>'+c[1]+'</button>').join('');
+function syncForm(){
+  document.querySelectorAll('#fCats .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cat));
+  document.querySelectorAll('#fEss .chip').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.e==='1')===ess));
+}
+$('fCats').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){cat=b.dataset.c;syncForm()}});
+$('fEss').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){ess=b.dataset.e==='1';syncForm()}});
+$('fDate').value=key(today());
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const a=parseFloat(String($('fAmt').value).replace(',','.').replace(/[^\d.]/g,''));
+  if(!(a>0)){$('fAmt').focus();toast('أدخل مبلغاً صحيحاً');return}
+  const d=$('fDate').value||key(today());
+  const item={id:editing?editing.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),d,a,c:cat,n:$('fNote').value.trim().slice(0,80),e:ess};
+  if(editing){const o=editing.d;months[ymOf(o)]=(months[ymOf(o)]||[]).filter(x=>x.id!==editing.id);if(ymOf(o)!==ymOf(d))persist(ymOf(o))}
+  (months[ymOf(d)]=months[ymOf(d)]||[]).push(item);persist(ymOf(d));
+  toast((editing?'عُدّل: ':'أُضيف: ')+fmt(a)+' د.ه — '+CM[cat][1]);
+  stopEdit();ess=true;syncForm();$('fAmt').value='';$('fNote').value='';$('fAmt').focus();render();
+});
+function startEdit(id){
+  const it=all().find(x=>x.id===id);if(!it)return;editing=it;
+  $('fAmt').value=it.a;$('fDate').value=it.d;$('fNote').value=it.n;cat=it.c;ess=it.e;syncForm();
+  $('fTitle').textContent='تعديل مصروف';$('fSubmit').textContent='حفظ التعديل';$('fCancel').hidden=false;
+  tab('add');$('fAmt').focus();
+}
+function stopEdit(){editing=null;$('fTitle').textContent='مصروف جديد';$('fSubmit').textContent='أضف المصروف';$('fCancel').hidden=true}
+$('fCancel').addEventListener('click',()=>{stopEdit();$('fAmt').value='';$('fNote').value=''});
+
+let lastDel=null;
+function del(id){
+  const it=all().find(x=>x.id===id);if(!it)return;
+  months[ymOf(it.d)]=months[ymOf(it.d)].filter(x=>x.id!==id);persist(ymOf(it.d));lastDel=it;
+  toast('حُذف '+fmt(it.a)+' د.ه',true);render();
+}
+function itemHTML(x,showDate){
+  const c=CM[x.c];
+  return '<li class="it"><span class="dot" style="background:'+c[2]+'"></span><div class="tx"><b>'+esc(c[1])+(x.e?'':'<span class="tag nx">كمالي</span>')+'</b>'+(x.n||showDate?'<small>'+esc(x.n)+'</small>':'')+'</div><span class="am">'+money(x.a)+'</span><button class="ic" data-ed="'+esc(x.id)+'" aria-label="تعديل">تعديل</button><button class="ic" data-del="'+esc(x.id)+'" aria-label="حذف">حذف</button></li>';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ed],[data-del]');if(!b)return;if(b.dataset.ed)startEdit(b.dataset.ed);else del(b.dataset.del)});
+
+function renderToday(){
+  const t=key(today()),l=all().filter(x=>x.d===t).reverse();
+  $('tTotal').innerHTML=l.length?money(sum(l)):'';
+  $('tList').innerHTML=l.length?l.map(x=>itemHTML(x)).join(''):'<li class="empty">لم تسجّل أي مصروف اليوم بعد. ابدأ بأصغر مبلغ — القهوة والخبز يُحسبان أيضاً.</li>';
+}
+
+/* ---------- log ---------- */
+function renderLog(){
+  const y=logMonth.getFullYear(),m=logMonth.getMonth(),ym=y+'-'+pad(m+1);
+  $('lTitle').textContent=MONTHS[m]+' '+y;
+  const s=$('lSearch').value.trim();
+  let l=(months[ym]||[]).slice();
+  if(s)l=l.filter(x=>x.n.includes(s)||CM[x.c][1].includes(s));
+  l.sort((a,b)=>b.d.localeCompare(a.d));
+  if(!l.length){$('lBody').innerHTML='<p class="empty">'+(s?'لا نتائج لهذا البحث.':'لا توجد مصاريف مسجلة في هذا الشهر.')+'</p>';return}
+  const g={};l.forEach(x=>(g[x.d]=g[x.d]||[]).push(x));
+  $('lBody').innerHTML='<div class="dayh"><span>المجموع</span>'+money(sum(l))+'</div>'+Object.keys(g).map(d=>{const dt=parse(d);return '<div class="dayh"><span>'+DAYS[(dt.getDay()+6)%7]+' '+dt.getDate()+' '+MONTHS[dt.getMonth()]+'</span>'+money(sum(g[d]))+'</div><ul class="list">'+g[d].map(x=>itemHTML(x)).join('')+'</ul>'}).join('');
+}
+$('lPrev').addEventListener('click',()=>{logMonth=new Date(logMonth.getFullYear(),logMonth.getMonth()-1,1);renderLog()});
+$('lNext').addEventListener('click',()=>{logMonth=new Date(logMonth.getFullYear(),logMonth.getMonth()+1,1);renderLog()});
+$('lSearch').addEventListener('input',renderLog);
+$('lCsv').addEventListener('click',()=>{
+  const ym=logMonth.getFullYear()+'-'+pad(logMonth.getMonth()+1);
+  const l=(months[ym]||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));
+  const csv='التاريخ,المبلغ,الصنف,النوع,ملاحظة\n'+l.map(x=>[x.d,x.a,CM[x.c][1],x.e?'ضروري':'كمالي','"'+x.n.replace(/"/g,'""')+'"'].join(',')).join('\n');
+  const show=()=>{$('csvBox').innerHTML='<textarea readonly></textarea>';$('csvBox').firstChild.value=csv;$('csvBox').firstChild.select()};
+  try{navigator.clipboard.writeText(csv).then(()=>toast('نُسخت بيانات الشهر — الصقها في Excel أو Google Sheets'),show)}catch(e){show()}
+});
+
+/* ---------- analysis ---------- */
+function period(){
+  const a=per.a;
+  if(per.t==='week'){const s=wStart(a);return{s,e:addD(s,6),ps:addD(s,-7),pe:addD(s,-1),title:'أسبوع '+s.getDate()+' '+MONTHS[s.getMonth()]+' – '+addD(s,6).getDate()+' '+MONTHS[addD(s,6).getMonth()],prevName:'الأسبوع الماضي'}}
+  const s=new Date(a.getFullYear(),a.getMonth(),1),e=new Date(a.getFullYear(),a.getMonth()+1,0);
+  return{s,e,ps:new Date(a.getFullYear(),a.getMonth()-1,1),pe:new Date(a.getFullYear(),a.getMonth(),0),title:MONTHS[s.getMonth()]+' '+s.getFullYear(),prevName:'الشهر الماضي'};
+}
+function renderStats(){
+  const P=period(),t=today(),len=Math.round((P.e-P.s)/864e5)+1;
+  $('pTitle').textContent=P.title;
+  const cur=t>=P.s&&t<=P.e,future=P.s>t;
+  const el=cur?Math.round((t-P.s)/864e5)+1:len;
+  const items=range(P.s,P.e),tot=sum(items);
+  const plen=Math.round((P.pe-P.ps)/864e5)+1,pEnd=addD(P.ps,Math.min(el,plen)-1);
+  const prev=range(P.ps,pEnd),ptot=sum(prev);
+  if(!items.length){$('pBody').innerHTML='<p class="empty">'+(future?'هذه الفترة لم تبدأ بعد.':'لا توجد مصاريف في هذه الفترة. سجّل مصاريفك يومياً ليظهر التحليل هنا.')+'</p>';return}
+  const avg=tot/el;
+  let h='<div style="color:var(--mut);font-size:14px">مجموع المصاريف'+(cur?' حتى اليوم':'')+'</div><div class="big m">'+fmt(tot)+' <span style="font-size:.45em">د.ه</span></div>';
+  if(ptot>0){const ch=(tot-ptot)/ptot*100;h+='<div class="'+(ch>0?'up':'down')+'" style="font-weight:600;margin-top:4px">'+(ch>0?'▲ أكثر':'▼ أقل')+' بـ '+fmt(Math.abs(ch))+'% من '+(cur?'نفس الأيام من ':'')+P.prevName+' ('+money(ptot)+')</div>'}
+  const ne=sum(items.filter(x=>!x.e));
+  h+='<div class="kgrid"><div><span>المعدل اليومي</span><b>'+money(avg)+'</b></div><div><span>عدد العمليات</span><b>'+items.length+'</b></div><div><span>أكبر مصروف</span><b>'+money(Math.max(...items.map(x=>x.a)))+'</b></div><div><span>المصاريف الكمالية</span><b>'+money(ne)+'</b></div></div>';
+  // budget
+  const pb=per.t==='month'?budget:budget*7/30.44;
+  if(budget){
+    const p=tot/pb*100,rem=pb-tot;
+    h+='<h2 style="margin-top:22px">'+(per.t==='month'?'الميزانية':'حصة الأسبوع من الميزانية')+' '+money(pb)+'</h2><div class="bar" style="height:12px"><i class="'+(p>100?'over':'')+'" style="width:'+Math.min(100,p)+'%"></i></div>';
+    h+='<p class="hint" style="font-size:15px">'+(rem>=0?'تبقى لك '+money(rem):'<span class="up">تجاوزت السقف بـ '+money(-rem)+'</span>');
+    if(cur&&len-el>0&&rem>0)h+=' — أي '+money(rem/(len-el))+' لكل يوم من الأيام '+(len-el)+' المتبقية';
+    h+='</p>';
+  }
+  // daily columns
+  const days=[];for(let i=0;i<len;i++){const d=addD(P.s,i),k=key(d);days.push({d,k,v:sum(items.filter(x=>x.d===k))})}
+  const mx=Math.max(...days.map(x=>x.v),1),tk=key(t);
+  h+='<h2 style="margin-top:24px">المصاريف حسب الأيام</h2><div class="cols">'+days.map((x,i)=>'<div class="col'+(x.k===tk?' today':'')+(x.d>t?' fut':'')+'" title="'+x.d.getDate()+' — '+fmt(x.v)+' د.ه"><small>'+(per.t==='week'&&x.v?fmt(Math.round(x.v)):'')+'</small><i style="height:'+(x.v/mx*100)+'%"></i><small>'+(per.t==='week'?DAYS[i].slice(0,3).replace('ال',''):(i%5===0||i===len-1?x.d.getDate():''))+'</small></div>').join('')+'</div>';
+  const peak=days.reduce((a,b)=>b.v>a.v?b:a);
+  h+='<p class="hint">أعلى يوم: '+DAYS[(peak.d.getDay()+6)%7]+' '+peak.d.getDate()+' '+MONTHS[peak.d.getMonth()]+' بـ '+money(peak.v)+'</p>';
+  // categories
+  const bc={},pc={};items.forEach(x=>bc[x.c]=(bc[x.c]||0)+x.a);prev.forEach(x=>pc[x.c]=(pc[x.c]||0)+x.a);
+  const cs=Object.keys(bc).sort((a,b)=>bc[b]-bc[a]);
+  h+='<h2 style="margin-top:24px">التوزيع حسب الأصناف</h2>'+cs.map(c=>{const v=bc[c],p=v/tot*100,d=v-(pc[c]||0);return '<div class="crow"><span class="lb"><span class="dot" style="width:10px;height:10px;border-radius:50%;flex:none;background:'+CM[c][2]+'"></span>'+CM[c][1]+'</span><span class="tr"><i style="width:'+p+'%;background:'+CM[c][2]+'"></i></span><span class="vl">'+money(v)+'<small>'+Math.round(p)+'%'+(ptot>0&&Math.abs(d)>=1?' · '+(d>0?'+':'−')+fmt(Math.abs(d)):'')+'</small></span></div>'}).join('');
+  // essential split
+  const es=tot-ne,ep=es/tot*100;
+  h+='<h2 style="margin-top:24px">ضروري مقابل كمالي</h2><div class="split"><i style="width:'+ep+'%;background:var(--ink)"></i><i style="width:'+(100-ep)+'%;background:var(--acc)"></i></div><div style="display:flex;justify-content:space-between;font-size:14px"><span>ضروري '+money(es)+' ('+Math.round(ep)+'%)</span><span style="color:var(--acc)">كمالي '+money(ne)+' ('+Math.round(100-ep)+'%)</span></div>';
+  // top
+  h+='<h2 style="margin-top:24px">أكبر 5 مصاريف</h2><ul class="list">'+items.slice().sort((a,b)=>b.a-a.a).slice(0,5).map(x=>{const dt=parse(x.d);x=Object.assign({},x,{n:(x.n?x.n+' · ':'')+dt.getDate()+' '+MONTHS[dt.getMonth()]});return itemHTML(x)}).join('')+'</ul>';
+  // tips
+  const tips=[];
+  const top=cs[0];tips.push('أكبر بند في هذه الفترة هو <b>'+CM[top][1]+'</b> بنسبة '+Math.round(bc[top]/tot*100)+'% من مجموع مصاريفك.');
+  if(ne>0)tips.push('أنفقت '+money(ne)+' على أمور كمالية. لو خفّضتها إلى النصف لوفّرت '+money(ne/2)+' في هذه الفترة'+(per.t==='week'?' (حوالي '+money(ne/2*4.35)+' في الشهر).':'.'));
+  const small=items.filter(x=>x.a<20);if(small.length>=3)tips.push('المصاريف الصغيرة (أقل من 20 درهم): '+small.length+' عملية بمجموع '+money(sum(small))+'. هذه المبالغ تتراكم دون أن نشعر بها.');
+  if(ptot>0){let bi=null,bd=0;Object.keys(bc).forEach(c=>{const d=bc[c]-(pc[c]||0);if(d>bd){bd=d;bi=c}});if(bi&&bd>=10)tips.push('ارتفع بند <b>'+CM[bi][1]+'</b> بـ '+money(bd)+' مقارنة بـ'+(cur?'نفس الأيام من ':'')+P.prevName+'.')}
+  if(budget&&cur&&per.t==='month'){const proj=avg*len;tips.push(proj>budget?'<span class="up">بهذا الإيقاع ستصل مصاريفك إلى حوالي '+money(proj)+' في آخر الشهر، أي فوق الميزانية بـ '+money(proj-budget)+'.</span>':'بهذا الإيقاع ستنهي الشهر بحوالي '+money(proj)+'، أي ضمن ميزانيتك. استمر.')}
+  if(!budget)tips.push('حدّد ميزانية شهرية أسفل هذه الصفحة لتعرف ما تبقى لك يومياً.');
+  h+='<h2 style="margin-top:24px">ملاحظات للترشيد</h2><ul class="tips">'+tips.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  $('pBody').innerHTML=h;
+}
+$('pType').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;per.t=b.dataset.p;per.a=today();document.querySelectorAll('#pType .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderStats()});
+$('pPrev').addEventListener('click',()=>{per.a=per.t==='week'?addD(per.a,-7):new Date(per.a.getFullYear(),per.a.getMonth()-1,1);renderStats()});
+$('pNext').addEventListener('click',()=>{per.a=per.t==='week'?addD(per.a,7):new Date(per.a.getFullYear(),per.a.getMonth()+1,1);renderStats()});
+$('bSave').addEventListener('click',()=>{const v=parseFloat(String($('bIn').value).replace(',','.'))||0;budget=v>0?v:0;saveLocal();toast(budget?'حُفظت الميزانية: '+fmt(budget)+' د.ه':'أُلغيت الميزانية');render()});
+
+/* ---------- tabs, toast ---------- */
+function tab(t){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='stats')renderStats();if(t==='log')renderLog()}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)});
+let tt;
+function toast(msg,undo){$('toastTx').textContent=msg;$('toastBtn').hidden=!undo;$('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),undo?6000:2600)}
+$('toastBtn').addEventListener('click',()=>{if(!lastDel)return;const it=lastDel;lastDel=null;(months[ymOf(it.d)]=months[ymOf(it.d)]||[]).push(it);persist(ymOf(it.d));$('toast').classList.remove('show');render()});
+
+function render(){renderStrip();renderToday();if($('log').classList.contains('on'))renderLog();if($('stats').classList.contains('on'))renderStats();if(budget&&document.activeElement!==$('bIn'))$('bIn').value=budget}
+
+/* ---------- start ---------- */
+loadLocal();Object.keys(months).forEach(k=>months[k]=clean(months[k]));syncForm();render();
+
+/* ---------- backup / restore ---------- */
+function stamp(){try{localStorage.setItem(LS+'.bk',key(today()))}catch(e){}showBk()}
+function showBk(){let d='';try{d=localStorage.getItem(LS+'.bk')||''}catch(e){}$('bkLast').textContent=d?'آخر نسخة احتياطية: '+d:'لم تحفظ أي نسخة احتياطية بعد.'}
+$('bkOut').addEventListener('click',async()=>{
+  const name='masroufi-'+key(today())+'.json',txt=JSON.stringify({app:'masroufi',v:1,months,budget});
+  const file=new File([txt],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'نسخة احتياطية — مصروفي'});stamp();return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);stamp();toast('حُفظ الملف في التنزيلات: '+name);
+});
+const LBL=Object.fromEntries(CATS.map(c=>[c[1],c[0]]));
+function parseCSV(t){
+  const out=[];t.replace(/^\uFEFF/,'').split(/\r?\n/).slice(1).forEach(l=>{if(!l.trim())return;const m=l.match(/^([^,]*),([^,]*),([^,]*),([^,]*),(.*)$/);if(!m)return;let n=m[5].trim();if(n.startsWith('"'))n=n.slice(1,-1).replace(/""/g,'"');out.push({d:m[1].trim(),a:+m[2],c:LBL[m[3].trim()]||'other',e:m[4].trim()!=='كمالي',n})});return out}
+$('bkIn').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let items=[],b=0;
+  try{const t=await f.text();if(/\.csv$/i.test(f.name)||!t.trim().startsWith('{')){items=clean(parseCSV(t))}else{const j=JSON.parse(t);Object.values(j.months||{}).forEach(a=>items.push(...clean(a)));b=+j.budget||0}}catch(err){toast('تعذرت قراءة الملف');return}
+  const seen=new Set(all().map(x=>x.id)),sig=new Set(all().map(x=>x.d+'|'+x.a+'|'+x.c+'|'+x.n));let n=0;
+  items.forEach(x=>{if(seen.has(x.id)||sig.has(x.d+'|'+x.a+'|'+x.c+'|'+x.n))return;(months[ymOf(x.d)]=months[ymOf(x.d)]||[]).push(x);n++});
+  if(b&&!budget)budget=b;saveLocal();render();toast(n?'أُضيف '+n+' مصروف من الملف':'لا جديد في الملف — كل شيء موجود');
+});
+showBk();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
